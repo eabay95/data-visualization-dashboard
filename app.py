@@ -3,6 +3,7 @@ import streamlit as st
 from src.data_loader import DataLoader
 from src.analyzer import DataAnalyzer
 from src.visualizer import Visualizer
+from src.filters import DataFilter
 
 
 st.set_page_config(
@@ -24,6 +25,84 @@ uploaded_file = st.file_uploader(
 if uploaded_file is not None:
     try:
         df = loader.load_csv(uploaded_file)
+        original_info = loader.get_info(df)
+
+        filters = DataFilter(df)
+
+        st.sidebar.header("Dataset Filters")
+
+        for column in original_info["categorical_columns"]:
+            values = df[column].dropna().unique().tolist()
+
+            if 0 < len(values) <= 50:
+                selected = st.sidebar.multiselect(
+                    f"Filter {column}",
+                    options=values,
+                    default=values,
+                    key=f"category_{column}"
+                )
+
+                if selected != values:
+                    filters.filter_category(column, selected)
+
+        for column in original_info["numeric_columns"]:
+            values = df[column].dropna()
+
+            if values.empty:
+                continue
+
+            minimum = float(values.min())
+            maximum = float(values.max())
+
+            if minimum < maximum:
+                selected_min, selected_max = st.sidebar.slider(
+                    f"Range: {column}",
+                    min_value=minimum,
+                    max_value=maximum,
+                    value=(minimum, maximum),
+                    key=f"numeric_{column}"
+                )
+
+                if (selected_min, selected_max) != (minimum, maximum):
+                    filters.filter_numeric(
+                        column,
+                        selected_min,
+                        selected_max
+                    )
+
+        search_column = st.sidebar.selectbox(
+            "Search column",
+            ["None"] + df.columns.tolist()
+        )
+
+        if search_column != "None":
+            query = st.sidebar.text_input("Search text")
+
+            if query:
+                filters.filter_text(search_column, query)
+
+        if st.sidebar.checkbox("Remove missing values"):
+            filters.remove_missing()
+
+        if st.sidebar.checkbox("Remove duplicates"):
+            filters.remove_duplicates()
+
+        summary = filters.get_summary()
+        df = filters.get_data()
+
+        st.sidebar.metric(
+            "Matching rows",
+            summary["filtered_rows"]
+        )
+
+        st.sidebar.progress(
+            summary["retained_percentage"] / 100
+        )
+
+        if df.empty:
+            st.warning("No records match your filters.")
+            st.stop()
+
         info = loader.get_info(df)
 
         col1, col2, col3, col4 = st.columns(4)
