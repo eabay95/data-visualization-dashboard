@@ -1,6 +1,7 @@
 import streamlit as st
 
 from src.data_loader import DataLoader
+from src.analyzer import DataAnalyzer
 
 
 st.set_page_config(
@@ -33,6 +34,28 @@ if uploaded_file is not None:
 
         st.subheader("Dataset Preview")
         st.dataframe(df, use_container_width=True)
+        analyzer = DataAnalyzer(df)
+
+        st.subheader("Dataset Analysis")
+
+        tab1, tab2, tab3, tab4 = st.tabs([
+            "Statistics",
+            "Missing Values",
+            "Correlation",
+            "Data Types"
+        ])
+
+        with tab1:
+            st.dataframe(analyzer.summary_statistics())
+
+        with tab2:
+            st.dataframe(analyzer.missing_values())
+
+        with tab3:
+            st.dataframe(analyzer.correlation_matrix())
+
+        with tab4:
+            st.dataframe(analyzer.data_types())
 
     except (ValueError, TypeError, OSError) as exc:
         st.error(str(exc))
