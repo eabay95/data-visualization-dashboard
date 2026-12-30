@@ -7,7 +7,7 @@ from src.data_loader import DataLoader
 from src.analyzer import DataAnalyzer
 from src.visualizer import Visualizer
 from src.filters import DataFilter
-
+from src.exporter import DataExporter
 
 st.set_page_config(
     page_title="DataLens",
@@ -261,8 +261,90 @@ def render_visualizations(df):
 
     st.plotly_chart(fig, use_container_width=True)
 
+    st.subheader("Export Visualization")
+
+    left, right = st.columns(2)
+
+    with left:
+        st.download_button(
+            "Download Interactive HTML",
+            data=DataExporter.export_chart_html(fig),
+            file_name="chart.html",
+            mime="text/html",
+            use_container_width=True
+        )
+
+    with right:
+        image_format = st.selectbox(
+            "Image format",
+            ["png", "svg", "jpeg", "pdf"]
+        )
+
+        mime_types = {
+            "png": "image/png",
+            "svg": "image/svg+xml",
+            "jpeg": "image/jpeg",
+            "pdf": "application/pdf"
+        }
+
+        if st.button("Generate Chart File"):
+            try:
+                image = DataExporter.export_chart_image(
+                    fig, image_format
+                )
+
+                st.download_button(
+                    f"Download {image_format.upper()}",
+                    data=image,
+                    file_name=f"chart.{image_format}",
+                    mime=mime_types[image_format]
+                )
+
+            except Exception as exc:
+                st.error(f"Image export failed: {exc}")
+
     return fig
 
+def render_exports(df):
+    exporter = DataExporter()
+
+    st.subheader("Export Dataset and Analysis")
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        st.download_button(
+            "Download Dataset (CSV)",
+            data=exporter.export_csv(df),
+            file_name="dataset.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
+
+        st.download_button(
+            "Download Dataset (JSON)",
+            data=exporter.export_json(df),
+            file_name="dataset.json",
+            mime="application/json",
+            use_container_width=True
+        )
+
+    with col2:
+        st.download_button(
+            "Download Statistics (CSV)",
+            data=exporter.export_statistics(df),
+            file_name="statistics.csv",
+            mime="text/csv",
+            use_container_width=True
+        )
+
+        st.download_button(
+            "Download Analysis Report (JSON)",
+            data=exporter.export_report(df),
+            file_name="report.json",
+            mime="application/json",
+            use_container_width=True
+        )
 
 def main():
     st.title("DataLens")
@@ -283,10 +365,11 @@ def main():
 
         render_metrics(df)
 
-        overview, analysis, visualizations = st.tabs([
+        overview, analysis, visualizations, exports = st.tabs([
             "Overview",
             "Analysis",
-            "Visualizations"
+            "Visualizations",
+            "Exports"
         ])
 
         with overview:
@@ -300,6 +383,9 @@ def main():
                 render_visualizations(df)
             except ValueError as exc:
                 st.warning(str(exc))
+
+        with exports:
+            render_exports(df)
 
     except (ValueError, TypeError, OSError) as exc:
         st.error(str(exc))
